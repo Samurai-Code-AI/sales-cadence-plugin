@@ -1,0 +1,11 @@
+{
+  "name": "sales-cadence",
+  "version": "1.0.0",
+  "description": "Two-routine sales cadence: an interactive evening recap and an autonomous morning outreach. The installer skill walks a new user through an interview, then generates per-user routines, a HubSpot CRM skill, a brand-voice skill, and a personal-voice skill tailored to them.",
+  "author": {
+    "name": "Harley Allaby",
+    "email": "harley@samuraicode.ai"
+  },
+  "homepage": "https://samuraicode.ai",
+  "keywords": ["sales", "outreach", "hubspot", "challenger", "follow-up", "routine"]
+}

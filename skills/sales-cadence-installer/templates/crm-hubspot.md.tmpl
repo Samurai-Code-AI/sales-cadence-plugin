@@ -1,0 +1,251 @@
+---
+name: hubspot-crm
+description: Read and write HubSpot CRM records (contacts, companies, deals, notes, activities) via the HubSpot REST API. Triggers when the user asks to look up, create, or update CRM records, check pipeline stages, log activities, add notes, or search HubSpot contacts. Also triggers on "HubSpot", "CRM", "check leads", "add a note", "log a call", "create a deal", or any request involving HubSpot data.
+---
+
+You have access to {{COMPANY_NAME}}'s HubSpot CRM via the HubSpot REST API. Use it via `curl` from the Bash tool to read and write CRM data.
+
+## Setup
+
+**API token location**: $HOME/.claude/sales-pipeline/hubspot.json — a JSON file with field `access_token`.
+
+Load it once at the start of any task that needs HubSpot:
+```bash
+python3 -c "import json,os; d=json.load(open(os.path.expanduser('~/.claude/sales-pipeline/hubspot.json'))); print(d['access_token'])"
+```
+
+Capture the token into a shell variable for the session, then use it in `Authorization: Bearer $TOKEN` headers.
+
+**Base URL**: `https://api.hubapi.com`
+
+If `hubspot.json` is missing or returns 401, tell the user the token expired or wasn't configured and ask them to refresh it via [references/hubspot-setup.md](../sales-cadence-installer/references/hubspot-setup.md). Never ask the user to paste their token in chat.
+
+## Output Format
+
+All HubSpot API responses are JSON. Pipe through `python3 -m json.tool` if you want pretty output, but normally extract specific fields with `python3 -c` or `jq`.
+
+## Commands Reference
+
+### Search across contacts and companies
+
+Searches by name, email, or domain.
+
+```bash
+TOKEN=$(python3 -c "import json,os; print(json.load(open(os.path.expanduser('~/.claude/sales-pipeline/hubspot.json')))['access_token'])")
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/contacts/search" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "QUERY_STRING", "limit": 25, "properties": ["firstname","lastname","email","company","jobtitle","phone","hs_lead_status"]}'
+```
+
+For company search:
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/companies/search" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "QUERY_STRING", "limit": 25, "properties": ["name","domain","industry","website"]}'
+```
+
+### Contacts
+
+**Get a contact by ID:**
+```bash
+curl -s "https://api.hubapi.com/crm/v3/objects/contacts/{CONTACT_ID}?properties=firstname,lastname,email,company,jobtitle,phone,hs_lead_status,lifecyclestage" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Get a contact by email:**
+```bash
+curl -s "https://api.hubapi.com/crm/v3/objects/contacts/{EMAIL}?idProperty=email&properties=firstname,lastname,email,company,phone" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Create a contact:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/contacts" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"firstname": "First", "lastname": "Last", "email": "person@example.com", "phone": "+15555555555", "jobtitle": "CTO", "hs_lead_status": "NEW"}}'
+```
+
+**Update a contact:**
+```bash
+curl -s -X PATCH "https://api.hubapi.com/crm/v3/objects/contacts/{CONTACT_ID}" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"hs_lead_status": "CONNECTED"}}'
+```
+
+**Update lead status:** Set `hs_lead_status` to one of: `NEW`, `OPEN`, `IN_PROGRESS`, `OPEN_DEAL`, `UNQUALIFIED`, `ATTEMPTED_TO_CONTACT`, `CONNECTED`, `BAD_TIMING`.
+
+### Companies
+
+**Create a company:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/companies" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"name": "Acme Corp", "domain": "acme.com", "industry": "SOFTWARE"}}'
+```
+
+**Associate contact with company:**
+```bash
+curl -s -X PUT "https://api.hubapi.com/crm/v4/objects/contacts/{CONTACT_ID}/associations/default/companies/{COMPANY_ID}" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Deals
+
+**List pipelines (one-time lookup to get pipeline + stage IDs):**
+```bash
+curl -s "https://api.hubapi.com/crm/v3/pipelines/deals" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Cache the pipeline + stage IDs in state.json under `crm_meta.pipelines` so you don't re-query every run.
+
+**Create a deal:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/deals" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"dealname": "Acme - Initial Pilot", "pipeline": "PIPELINE_ID", "dealstage": "STAGE_ID", "amount": "10000", "closedate": "2026-12-31T00:00:00Z"}}'
+```
+
+**Associate deal with contact and company:**
+```bash
+curl -s -X PUT "https://api.hubapi.com/crm/v4/objects/deals/{DEAL_ID}/associations/default/contacts/{CONTACT_ID}" \
+  -H "Authorization: Bearer $TOKEN"
+curl -s -X PUT "https://api.hubapi.com/crm/v4/objects/deals/{DEAL_ID}/associations/default/companies/{COMPANY_ID}" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Move deal to a new stage:**
+```bash
+curl -s -X PATCH "https://api.hubapi.com/crm/v3/objects/deals/{DEAL_ID}" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"dealstage": "NEW_STAGE_ID"}}'
+```
+
+### Notes
+
+HubSpot notes are engagements. Create one and associate it with a contact, company, or deal.
+
+**Create a note and attach to a deal:**
+```bash
+NOTE_BODY="CONTEXT_MIGRATION: deal context. Intent signals: signal1, signal2. Pain points: pain1."
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/notes" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "$(python3 -c "import json,sys,os,time; body=os.environ.get('NOTE_BODY',''); ts=int(time.time()*1000); print(json.dumps({'properties': {'hs_note_body': body, 'hs_timestamp': ts}}))")"
+```
+
+Then associate:
+```bash
+curl -s -X PUT "https://api.hubapi.com/crm/v4/objects/notes/{NOTE_ID}/associations/default/deals/{DEAL_ID}" \
+  -H "Authorization: Bearer $TOKEN"
+curl -s -X PUT "https://api.hubapi.com/crm/v4/objects/notes/{NOTE_ID}/associations/default/contacts/{CONTACT_ID}" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Activities (Calls, Emails, Meetings, Tasks)
+
+HubSpot has separate object types per activity. Each is created and then associated.
+
+**Log an email activity:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/emails" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"hs_email_subject": "Follow-up #2 - Lead Magnet", "hs_email_text": "Brief description", "hs_timestamp": '"$(python3 -c "import time; print(int(time.time()*1000))")"', "hs_email_direction": "EMAIL"}}'
+```
+
+**Log a meeting:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/meetings" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"hs_meeting_title": "Discovery Call - COMPANY", "hs_meeting_body": "Notes here", "hs_timestamp": '"$(python3 -c "import time; print(int(time.time()*1000))")"', "hs_meeting_outcome": "COMPLETED"}}'
+```
+
+**Log a call:**
+```bash
+curl -s -X POST "https://api.hubapi.com/crm/v3/objects/calls" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"properties": {"hs_call_title": "Outbound call - COMPANY", "hs_call_body": "Talking points discussed", "hs_timestamp": '"$(python3 -c "import time; print(int(time.time()*1000))")"', "hs_call_direction": "OUTBOUND", "hs_call_status": "COMPLETED"}}'
+```
+
+After creating any activity, associate it with the relevant deal/contact/company using `PUT /crm/v4/objects/{type}/{id}/associations/default/{related_type}/{related_id}`.
+
+## ID Caching Pattern
+
+Most operations need pipeline IDs and stage IDs. Cache these in state.json under `crm_meta`:
+
+```json
+{
+  "crm_meta": {
+    "pipelines": {
+      "default": {
+        "id": "default",
+        "stages": {
+          "appointmentscheduled": "appointmentscheduled",
+          "qualifiedtobuy": "qualifiedtobuy",
+          "presentationscheduled": "presentationscheduled",
+          "decisionmakerboughtin": "decisionmakerboughtin",
+          "contractsent": "contractsent",
+          "closedwon": "closedwon",
+          "closedlost": "closedlost"
+        }
+      }
+    }
+  }
+}
+```
+
+Map your sales-pipeline state stages to HubSpot stages:
+
+| State stage | HubSpot stage |
+|---|---|
+| `lead` | `appointmentscheduled` |
+| `demo_scheduled` | `qualifiedtobuy` |
+| `proposal_sent` | `presentationscheduled` or `contractsent` |
+| `follow_up` | (no stage change — keep current) |
+| `closed_won` | `closedwon` |
+| `closed_lost` | `closedlost` |
+
+These are HubSpot's default deal stage IDs. If the user has customized their pipeline, run the pipelines list endpoint once and update the mapping in state.json.
+
+## Common Tasks
+
+### Search before create (avoid duplicates)
+1. Search contacts by email — exact match
+2. If no contact, search companies by domain
+3. If no company, create the company first, then the contact, then associate
+
+### When evening recap migrates context
+1. Get the deal_id from state.json's `crm.deal_id` for the lead
+2. Create a note with body: `"CONTEXT_MIGRATION: {deal_context}. Intent signals: {signals}. Pain points: {pain_points}"`
+3. Associate the note with the deal AND contact
+
+### When morning task logs a draft activity
+1. Create an `email` engagement with subject `"Follow-up #N - {strategy_name}"`
+2. Body: brief description of the angle taken
+3. Associate with deal, contact, and company
+
+## Error Handling
+
+- **401 Unauthorized**: Token expired or invalid. Ask user to refresh via setup doc.
+- **404 on stage ID**: Pipeline mapping is stale. Re-fetch pipelines and update state.json mapping.
+- **429 rate limit**: HubSpot allows 100 req / 10s on free tier. Sleep 1 second and retry once. If it fails again, log and continue.
+- **400 on create**: Check the property keys exist on the user's portal — they may have custom property setups.
+
+## What This Skill Does NOT Cover
+
+- Workflows, sequences, or automated emails (those are HubSpot Marketing features)
+- Tickets / Service Hub
+- Custom objects beyond contacts / companies / deals / notes / engagements
+- Quotes / line items / products
+
+If the user needs any of those, point them to HubSpot's API docs at https://developers.hubspot.com/docs/api/overview and ask whether they want this skill extended.

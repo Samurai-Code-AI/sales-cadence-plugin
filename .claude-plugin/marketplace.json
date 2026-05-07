@@ -1,0 +1,17 @@
+{
+  "name": "samurai-code",
+  "owner": {
+    "name": "Harley Allaby",
+    "email": "harley@samuraicode.ai"
+  },
+  "plugins": [
+    {
+      "name": "sales-cadence",
+      "source": "./",
+      "description": "Sales cadence: evening recap + morning outreach, with a setup interview that builds a HubSpot CRM skill, a brand-voice skill, and a personal-voice skill tailored to the new user.",
+      "version": "1.0.0",
+      "category": "sales",
+      "tags": ["sales", "outreach", "hubspot", "challenger"]
+    }
+  ]
+}

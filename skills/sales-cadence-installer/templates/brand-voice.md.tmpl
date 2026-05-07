@@ -1,0 +1,101 @@
+---
+name: {{BRAND_SKILL_NAME}}
+description: Enforce {{COMPANY_NAME}}'s brand voice and content rules when generating any customer-facing content. Auto-triggers when creating or editing copy, marketing content, website content, social posts, decks, email campaigns, proposals, or any material for {{COMPANY_NAME}} or {{COMPANY_DOMAIN}}. Also triggers on "brand check", "write this on-brand", "brand voice", or when referencing {{COMPANY_NAME}} products. Use this skill whenever working on anything related to {{COMPANY_NAME}}'s branding, messaging, or content creation — even if the user doesn't explicitly say "brand".
+---
+
+# {{COMPANY_NAME}} Brand Voice
+
+This skill is the machine-executable version of {{COMPANY_NAME}}'s brand system. Every piece of customer-facing content must follow these rules. When doing a brand check on existing content, use the Brand Check Workflow at the bottom.
+
+---
+
+## Identity
+
+- **Name:** {{COMPANY_NAME}}
+- **URL:** {{COMPANY_DOMAIN}}
+- **Positioning:** {{POSITIONING}}
+- **Primary market:** {{PRIMARY_MARKET}}
+{{SECONDARY_MARKET_LINE}}
+
+### Products
+
+{{PRODUCTS_LIST}}
+
+### Taglines (Use Exactly As Written)
+
+{{TAGLINES_TABLE}}
+
+### What We Are / What We Are Not
+
+**We are:** {{POSITIVE_DESCRIPTORS}}
+
+**We are NOT:** {{NEGATIVE_DESCRIPTORS}}
+
+---
+
+## Cardinal Rules
+
+These rules are non-negotiable. Every piece of {{COMPANY_NAME}} content must pass all of them.
+
+{{CARDINAL_RULES}}
+
+---
+
+## Banned Words & Phrases
+
+Never use these in {{COMPANY_NAME}} content:
+
+{{BANNED_WORDS}}
+
+If a banned word appears in source material you're paraphrasing, rewrite around it.
+
+---
+
+## Voice & Tone Rules
+
+{{VOICE_TONE_RULES}}
+
+---
+
+## Examples
+
+### On-Brand
+{{ON_BRAND_EXAMPLES}}
+
+### Off-Brand (and why)
+{{OFF_BRAND_EXAMPLES}}
+
+---
+
+## Brand Check Workflow
+
+When asked to brand-check existing content:
+
+1. **Identity check** — Does it use the company name, taglines, and product names exactly as written above?
+2. **Cardinal rules** — Does it pass every cardinal rule? Flag each violation with the rule it breaks.
+3. **Banned-words sweep** — Search for every banned word/phrase. Flag matches.
+4. **Voice check** — Does it sound like the "We are" descriptors, not the "We are NOT"?
+5. **Length/density** — If the content is meant to be tight (email, social), is it actually tight?
+
+Output format:
+```
+PASS / FAIL
+
+Issues:
+- [violation] — fix: [suggested rewrite]
+- [violation] — fix: [suggested rewrite]
+
+Rewrite (if FAIL):
+[the corrected version]
+```
+
+## When To Apply This Skill
+
+- Cold or warm sales emails
+- Landing page copy
+- Pitch decks and proposals
+- Social posts (LinkedIn, X, etc.)
+- Internal documents that may be shared externally
+- Anywhere the {{COMPANY_NAME}} name appears
+
+For sales follow-ups specifically, this skill works **alongside** {{VOICE_SKILL_NAME}} (the personal-voice skill). Brand rules win on identity/banned-words; personal-voice rules win on tone/structure within those constraints.
